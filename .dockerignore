@@ -1,0 +1,15 @@
+/.git/
+/.gitignore
+/.env*
+/log/*
+/tmp/*
+/storage/*
+/node_modules/
+/config/master.key
+/public/assets
+/test/
+*.pdf
+*Zone.Identifier
+/users.json
+/Dockerfile
+/.dockerignore

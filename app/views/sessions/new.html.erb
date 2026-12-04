@@ -1,51 +1,29 @@
-<% content_for :title, "Login" %>
+<% content_for :title, "Sign in · User Admin" %>
 
 <div class="row justify-content-center">
-  <div class="col-md-6 col-lg-4">
+  <div class="col-12 col-sm-9 col-md-6 col-lg-4">
     <div class="card shadow-sm">
-      <div class="card-header bg-primary text-white">
-        <h4 class="mb-0">Login</h4>
-      </div>
-      <div class="card-body">
-        <%= form_with url: login_path, class: 'needs-validation', novalidate: true do |form| %>
-          <div class="mb-3">
-            <label for="email" class="form-label">Email address</label>
-            <%= form.email_field :email, class: 'form-control', id: 'email', required: true, autocomplete: 'email', placeholder: 'Enter your email' %>
-            <div class="invalid-feedback">Please enter a valid email address.</div>
-          </div>
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">Sign in</h1>
+        <p class="text-body-secondary small mb-4">Use your e-mail and password.</p>
 
-          <div class="mb-3">
-            <label for="password" class="form-label">Password</label>
-            <%= form.password_field :password, class: 'form-control', id: 'password', required: true, autocomplete: 'current-password', placeholder: 'Enter your password' %>
-            <div class="invalid-feedback">Please enter your password.</div>
+        <%= form_with url: session_path do |form| %>
+          <div class="form-floating mb-3">
+            <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username",
+                  placeholder: "name@example.com", value: params[:email_address], class: "form-control" %>
+            <%= form.label :email_address, "E-mail" %>
           </div>
-
-          <div class="d-grid">
-            <%= form.submit 'Login', class: 'btn btn-primary btn-lg' %>
+          <div class="form-floating mb-4">
+            <%= form.password_field :password, required: true, autocomplete: "current-password",
+                  placeholder: "Password", maxlength: 72, class: "form-control" %>
+            <%= form.label :password %>
           </div>
+          <%= form.submit "Sign in", class: "btn btn-primary w-100" %>
         <% end %>
-
-        <div class="text-center mt-3">
-          <p class="mb-0 text-muted">Don't have an account? <%= link_to 'Register', register_path %></p>
-        </div>
+      </div>
+      <div class="card-footer bg-body text-center small py-3">
+        Don't have an account? <%= link_to "Sign up", new_registration_path %>
       </div>
     </div>
   </div>
 </div>
-
-<%# Client-side validation for Bootstrap %>
-<script>
-  (function () {
-    'use strict'
-    var forms = document.querySelectorAll('.needs-validation')
-    Array.prototype.slice.call(forms).forEach(function (form) {
-      form.addEventListener('submit', function (event) {
-        if (!form.checkValidity()) {
-          event.preventDefault()
-          event.stopPropagation()
-        }
-        form.classList.add('was-validated')
-      }, false)
-    })
-  })()
-</script>

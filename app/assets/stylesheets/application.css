@@ -1,0 +1,19 @@
+/* AI chat panel: plain Bootstrap colours, no animations. */
+.assistant-log { height: 18rem; }
+@media (min-width: 1200px) {
+  .assistant-log { height: calc(100vh - 14rem); }
+}
+.assistant-bubble {
+  max-width: 90%;
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-bubble-user { align-self: flex-end; background: var(--bs-primary-bg-subtle); }
+.assistant-bubble-assistant { align-self: flex-start; background: var(--bs-tertiary-bg); }
+.assistant-bubble-error { align-self: flex-start; background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+.assistant-bubble-pending { align-self: flex-start; color: var(--bs-secondary-color); font-style: italic; }
+@media (min-width: 1200px) {
+  .assistant-col { width: 22rem; }
+}

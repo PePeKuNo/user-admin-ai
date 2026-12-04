@@ -9,6 +9,7 @@
 
 # Ignore all environment files.
 /.env*
+!/.env.example
 
 # Ignore all logfiles and tempfiles.
 /log/*
@@ -21,38 +22,17 @@
 !/tmp/pids/
 !/tmp/pids/.keep
 
-# Ignore storage (uploaded files in development and any SQLite databases).
-/storage/*
-!/storage/.keep
-/tmp/storage/*
-!/tmp/storage/
-!/tmp/storage/.keep
-
 /public/assets
 
 # Ignore key files for decrypting credentials and more.
 /config/*.key
 
-/app/assets/builds/*
-!/app/assets/builds/.keep
 
-/node_modules
+# Task materials (not part of the app)
+*.pdf
+*Zone.Identifier
+/users.json
 
-# Ignore SQLite databases
-/*.sqlite3
-/*.sqlite3-journal
-/storage/*.sqlite3
-/storage/*.sqlite3-journal
-
-# Ignore IDE files
-/.idea
-/.vscode
-/*.swp
-/*.swo
-*~
-
-# Ignore coverage
-/coverage
-# SQLite databases are generated at runtime (Railway runs db:prepare on boot)
-db/*.sqlite3
-db/*.sqlite3-*
+# Demo video recorder (local tool, not part of the app)
+/script/demo_video/node_modules/
+/script/demo_video/*.mp4

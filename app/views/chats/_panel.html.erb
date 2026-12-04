@@ -1,0 +1,42 @@
+<div id="assistant-panel" class="card shadow-sm sticky-xl-top" style="top: 1rem" data-turbo-permanent
+     data-controller="assistant"
+     data-assistant-url-value="<%= chat_messages_path %>"
+     data-assistant-reset-url-value="<%= chat_path %>">
+  <div class="card-header bg-body-tertiary d-flex align-items-center gap-2 py-2">
+    <i class="bi bi-chat-square-text text-primary"></i>
+    <span class="fw-semibold text-nowrap">AI assistant</span>
+    <button type="button" class="btn btn-outline-secondary btn-sm ms-auto text-nowrap" data-action="assistant#reset"
+            data-controller="tooltip" data-bs-title="Start a new conversation">
+      <i class="bi bi-plus-lg"></i> New chat
+    </button>
+  </div>
+
+  <div class="card-body overflow-auto small d-flex flex-column gap-2 assistant-log" data-assistant-target="log" aria-live="polite">
+    <div class="text-body-secondary" data-assistant-target="intro">
+      <p class="mb-2">Ask questions about the users or tell me what to select or show in the table. Try:</p>
+      <div class="d-flex flex-column align-items-start gap-1">
+        <% [ "How many users are blocked?",
+             "Which e-mail domain has the most users?",
+             "Select users with e-mails starting with s or p",
+             "Show only blocked users seen in 2026" ].each do |example| %>
+          <button type="button" class="btn btn-link btn-sm p-0 text-start" data-action="assistant#example"><%= example %></button>
+        <% end %>
+      </div>
+    </div>
+    <% current_chat&.transcript&.each do |line| %>
+      <div class="assistant-bubble assistant-bubble-<%= line[:role] %>"><%= line[:text] %></div>
+    <% end %>
+  </div>
+
+  <div class="card-footer bg-body py-2">
+    <form class="input-group" data-action="assistant#submit">
+      <input type="text" class="form-control" name="content" maxlength="2000" autocomplete="off"
+             placeholder="e.g. How many users are active?" aria-label="Question for the AI assistant"
+             data-assistant-target="input">
+      <button type="submit" class="btn btn-primary" aria-label="Send" data-assistant-target="send"
+              data-controller="tooltip" data-bs-title="Send">
+        <i class="bi bi-send"></i>
+      </button>
+    </form>
+  </div>
+</div>

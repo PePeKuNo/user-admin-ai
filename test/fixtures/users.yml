@@ -1,17 +1,20 @@
-# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+<% password_digest = BCrypt::Password.create("password") %>
 
 one:
-  full_name: MyString
-  email: MyString
-  job_position: MyString
-  last_seen: 2026-10-15 18:29:18
-  status: MyString
-  password_digest: MyString
+  name: User One
+  email_address: one@example.com
+  password_digest: <%= password_digest %>
+  last_seen_at: <%= 1.hour.ago.to_fs(:db) %>
 
 two:
-  full_name: MyString
-  email: MyString
-  job_position: MyString
-  last_seen: 2026-10-15 18:29:18
-  status: MyString
-  password_digest: MyString
+  name: User Two
+  email_address: two@example.com
+  password_digest: <%= password_digest %>
+  last_seen_at: <%= 1.day.ago.to_fs(:db) %>
+
+blocked:
+  name: Blocked User
+  email_address: blocked@example.com
+  password_digest: <%= password_digest %>
+  status: blocked
+  last_seen_at: <%= 2.days.ago.to_fs(:db) %>

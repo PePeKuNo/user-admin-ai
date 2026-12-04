@@ -1,49 +1,25 @@
 class User < ApplicationRecord
-  # NOTE: has_secure_password provides password encryption using bcrypt
-  # It requires password_digest column and adds authenticate method
+  LAST_SEEN_PRECISION = 1.minute
+
   has_secure_password
+  has_many :sessions, dependent: :delete_all
+  has_many :chats, dependent: :delete_all
 
-  # IMPORTANT: Association for chat messages
-  # NOTA BENE: User has many chat messages (for chat feature Parts 2 & 3)
-  has_many :chat_messages, dependent: :destroy
+  enum :status, { active: "active", blocked: "blocked" }, default: :active, validate: true
 
-  # IMPORTANT: Validations
-  # Email must be present, unique (validated at model level too), and valid format
-  # NOTA BENE: Database-level unique index is the ultimate guarantee (see migration)
-  validates :email, presence: true, uniqueness: { case_sensitive: false },
-                    format: { with: URI::MailTo::EMAIL_REGEXP }
-  validates :full_name, presence: true
-  validates :job_position, presence: true
-  validates :status, presence: true, inclusion: { in: %w[active blocked] }
-  # Password can be any non-empty string (requirement: "User can use any non-empty password")
-  validates :password, presence: true, length: { minimum: 1 }, on: :create
-  validates :password, length: { minimum: 1 }, allow_blank: true, on: :update
+  normalizes :email_address, with: ->(e) { e.strip.downcase }
+  normalizes :name, with: ->(n) { n.squish }
 
-  # NOTE: Scopes for common queries
-  scope :active, -> { where(status: 'active') }
-  scope :blocked, -> { where(status: 'blocked') }
-  scope :ordered_by_last_seen, -> { order(last_seen: :desc) }
+  # Uniqueness of e-mail is NOT validated here on purpose: the unique index
+  # index_users_on_lower_email_address enforces it (see RegistrationsController).
+  validates :name, presence: true
+  validates :email_address, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP, allow_blank: true }
 
-  # NOTE: Instance methods for status checks
-  def active?
-    status == 'active'
-  end
+  scope :by_last_seen, -> { order(arel_table[:last_seen_at].desc.nulls_last, :id) }
 
-  def blocked?
-    status == 'blocked'
-  end
+  def mark_seen(force: false)
+    return unless force || last_seen_at.nil? || last_seen_at < LAST_SEEN_PRECISION.ago
 
-  # NOTE: Toggle methods for toolbar actions
-  def block!
-    update!(status: 'blocked')
-  end
-
-  def unblock!
-    update!(status: 'active')
-  end
-
-  # NOTE: Update last_seen timestamp on activity
-  def touch_last_seen!
-    update!(last_seen: Time.current)
+    update_column(:last_seen_at, Time.current)
   end
 end

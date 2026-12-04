@@ -1,83 +1,107 @@
 import { Controller } from "@hotwired/stimulus"
+import { Turbo } from "@hotwired/turbo-rails"
 
-// IMPORTANT: AI Assistant Controller (Parts 2 and 3)
-// NOTE: Talks to the REAL API endpoints: POST /ai/chat (questions about the database)
-//       and POST /ai/tools (tool calling that can control the app, e.g. filter users)
-// NOTA BENE: No CSRF token is needed here - AiController skips verify_authenticity_token
+const PENDING_SELECTION_KEY = "assistant:pending-selection"
+
+// AI chat panel. Sends the question to the server, shows the answer and applies the
+// table actions the assistant asked for (select rows, filter the table).
 export default class extends Controller {
-  static targets = ["question", "answer", "statusFilter", "filterResult"]
+  static targets = ["log", "input", "send", "intro"]
+  static values = { url: String, resetUrl: String }
 
-  // IMPORTANT: Part 2 - ask a factual question, the answer comes from the real database
-  async ask(event) {
-    // NOTE: Suggested question chips pass their text via data-assistant-question-value.
-    // IMPORTANT: The Stimulus event.params cache can be EMPTY on the very first action
-    // right after page load, which made the first chip click silently do nothing.
-    // NOTA BENE: So the attribute is also read directly from the clicked element as a
-    // reliable fallback - a click must NEVER result in "nothing happened".
-    const chip = event && event.target ? event.target : null
-    const quick = (event && event.params && event.params.question) ||
-      (chip && chip.getAttribute ? chip.getAttribute('data-assistant-question-value') : null)
-    const question = quick || this.questionTarget.value.trim()
+  connect() {
+    this.scrollDown()
+  }
 
-    if (!question) {
-      this.answerTarget.textContent = 'Type a question first, or pick one of the suggested questions.'
-      return
-    }
-    this.questionTarget.value = question
+  example(event) {
+    this.inputTarget.value = event.currentTarget.textContent.trim()
+    this.ask()
+  }
 
-    this.answerTarget.innerHTML = '<span class="text-muted">Asking the AI...</span>'
+  submit(event) {
+    event.preventDefault()
+    this.ask()
+  }
+
+  async ask() {
+    const question = this.inputTarget.value.trim()
+    if (!question || this.busy) return
+
+    this.busy = true
+    this.inputTarget.value = ""
+    this.setDisabled(true)
+    this.addBubble("user", question)
+    const pending = this.addBubble("pending", "Working on it…")
 
     try {
-      const response = await fetch("/ai/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
-        body: `question=${encodeURIComponent(question)}`
-      })
-      const data = await response.json()
-      this.answerTarget.textContent = data.answer
-    } catch (error) {
-      this.answerTarget.textContent = "AI request failed: " + error.message
+      const response = await this.request(this.urlValue, "POST", { content: question })
+      const data = await response.json().catch(() => ({}))
+      pending.remove()
+
+      if (data.redirect_to) return (window.location.href = data.redirect_to)
+      if (!response.ok) return this.addBubble("error", data.error || `Request failed (${response.status}).`)
+
+      this.addBubble("assistant", data.reply)
+      this.applyActions(data.actions || [])
+    } catch {
+      pending.remove()
+      this.addBubble("error", "Network error. Check the connection and try again.")
+    } finally {
+      this.busy = false
+      this.setDisabled(false)
+      this.inputTarget.focus({ preventScroll: true })
     }
   }
 
-  // IMPORTANT: Part 3 - control the app through the AI tool "filter_users"
-  async filter() {
-    const status = this.statusFilterTarget.value
+  async reset() {
+    const response = await this.request(this.resetUrlValue, "DELETE")
+    const data = response.status === 401 ? await response.json() : {}
+    if (data.redirect_to) return (window.location.href = data.redirect_to)
 
-    this.filterResultTarget.innerHTML = '<span class="text-muted">Running the AI tool...</span>'
+    this.logTarget.querySelectorAll(".assistant-bubble").forEach((bubble) => bubble.remove())
+    this.inputTarget.focus({ preventScroll: true })
+  }
 
-    try {
-      const body = new URLSearchParams()
-      body.append("tool", "filter_users")
-      if (status) body.append("arguments[status]", status)
+  // A table filter changes which rows the server renders, so the page is reloaded first;
+  // selections are applied after the reload (see selection controller connect()).
+  applyActions(actions) {
+    const selections = actions.filter((action) => action.type === "select")
 
-      const response = await fetch("/ai/tools", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
-        body: body.toString()
-      })
-      const data = await response.json()
-      const users = data.users || []
-
-      // NOTA BENE: Build the list with textContent (never innerHTML) - user data is untrusted
-      const count = document.createElement("div")
-      count.className = "small text-muted mb-1"
-      count.textContent = `The AI tool returned ${users.length} user(s), showing first ${Math.min(users.length, 10)}:`
-
-      const list = document.createElement("ul")
-      list.className = "list-group list-group-flush"
-      users.slice(0, 10).forEach(user => {
-        const item = document.createElement("li")
-        item.className = "list-group-item px-0 py-1 small"
-        item.textContent = `${user.full_name} — ${user.email} (${user.status})`
-        list.appendChild(item)
-      })
-
-      this.filterResultTarget.innerHTML = ""
-      this.filterResultTarget.appendChild(count)
-      if (users.length > 0) this.filterResultTarget.appendChild(list)
-    } catch (error) {
-      this.filterResultTarget.textContent = "AI tool request failed: " + error.message
+    if (actions.some((action) => action.type === "filter")) {
+      sessionStorage.setItem(PENDING_SELECTION_KEY, JSON.stringify(selections))
+      Turbo.visit(window.location.pathname, { action: "replace" })
+    } else {
+      selections.forEach((detail) => window.dispatchEvent(new CustomEvent("assistant:select", { detail })))
     }
+  }
+
+  request(url, method, body) {
+    return fetch(url, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-CSRF-Token": document.querySelector("meta[name=csrf-token]").content,
+      },
+      body: body && JSON.stringify(body),
+    })
+  }
+
+  addBubble(kind, text) {
+    const bubble = document.createElement("div")
+    bubble.className = `assistant-bubble assistant-bubble-${kind}`
+    bubble.textContent = text
+    this.logTarget.append(bubble)
+    this.scrollDown()
+    return bubble
+  }
+
+  setDisabled(disabled) {
+    this.inputTarget.disabled = disabled
+    this.sendTarget.disabled = disabled
+  }
+
+  scrollDown() {
+    this.logTarget.scrollTop = this.logTarget.scrollHeight
   }
 }

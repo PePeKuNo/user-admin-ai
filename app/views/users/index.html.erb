@@ -1,0 +1,92 @@
+<% content_for :title, "Users · User Admin" %>
+
+<%= form_with url: chat_table_filter_path, method: :delete, id: "table-filter-clear" do %><% end %>
+
+<div class="row g-4">
+<div class="col-12 col-xl order-2 order-xl-1" style="min-width: 0">
+<%= form_with url: users_block_path, id: "users-form", class: "card shadow-sm",
+      data: { controller: "selection", action: "assistant:select@window->selection#apply" } do %>
+  <div class="card-header bg-body-tertiary d-flex flex-wrap align-items-center gap-2 py-2" role="toolbar" aria-label="User actions">
+    <span class="d-inline-block" tabindex="0" data-controller="tooltip" data-bs-title="Block selected users">
+      <button type="submit" class="btn btn-outline-primary btn-sm" data-selection-target="action">
+        <i class="bi bi-lock-fill"></i> Block
+      </button>
+    </span>
+    <span class="d-inline-block" tabindex="0" data-controller="tooltip" data-bs-title="Unblock selected users">
+      <button type="submit" name="_method" value="delete" class="btn btn-outline-primary btn-sm"
+              aria-label="Unblock" data-selection-target="action">
+        <i class="bi bi-unlock-fill"></i>
+      </button>
+    </span>
+    <span class="d-inline-block" tabindex="0" data-controller="tooltip" data-bs-title="Delete selected users">
+      <button type="submit" formaction="<%= users_path %>" name="_method" value="delete" class="btn btn-outline-danger btn-sm"
+              aria-label="Delete" data-selection-target="action">
+        <i class="bi bi-trash"></i>
+      </button>
+    </span>
+    <% if @table_filter %>
+      <span class="badge text-bg-light border d-inline-flex align-items-center gap-1 fw-normal ms-1 text-wrap text-start">
+        <i class="bi bi-funnel-fill text-primary"></i> AI filter: <%= @table_filter["label"].presence || "custom" %>
+        <button type="submit" form="table-filter-clear" class="btn-close ms-1" style="font-size: .6rem"
+                aria-label="Remove filter" data-controller="tooltip" data-bs-title="Remove filter, show all users"></button>
+      </span>
+    <% end %>
+    <span class="ms-auto small text-body-secondary" data-selection-target="counter"></span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col" class="ps-3" style="width: 1%">
+            <input type="checkbox" class="form-check-input" aria-label="Select all"
+                   data-selection-target="all" data-action="selection#toggleAll"
+                   data-controller="tooltip" data-bs-placement="bottom" data-bs-title="Select / deselect all">
+          </th>
+          <th scope="col">Name</th>
+          <th scope="col">E-mail</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-nowrap">Last seen <i class="bi bi-arrow-down text-body-secondary" aria-label="sorted descending"></i></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @users.each do |user| %>
+          <% muted = "text-body-secondary" if user.blocked? %>
+          <tr>
+            <td class="ps-3">
+              <input type="checkbox" name="user_ids[]" value="<%= user.id %>" class="form-check-input"
+                     aria-label="Select <%= user.name %>" data-selection-target="row" data-action="selection#refresh">
+            </td>
+            <td class="<%= muted %>" style="min-width: 10rem">
+              <div class="<%= "text-decoration-line-through" if user.blocked? %>">
+                <%= user.name %>
+                <% if user == Current.user %><span class="badge text-bg-secondary ms-1">you</span><% end %>
+              </div>
+              <div class="small text-body-secondary"><%= user.job_position.presence || "N/A" %></div>
+            </td>
+            <td class="<%= muted %> text-nowrap"><%= user.email_address %></td>
+            <td class="<%= muted %>"><%= user.status.humanize %></td>
+            <td class="<%= muted %> text-nowrap">
+              <% if user.last_seen_at %>
+                <span data-controller="tooltip" data-bs-title="<%= user.last_seen_at.utc.strftime("%B %-d, %Y %H:%M:%S UTC") %>">
+                  <%= time_ago_in_words(user.last_seen_at) %> ago
+                </span>
+              <% else %>
+                Never
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+        <% if @users.empty? %>
+          <tr><td colspan="5" class="text-center text-body-secondary py-4"><%= @table_filter ? "No users match the filter." : "No users yet." %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>
+</div>
+
+<div class="col-12 col-xl-auto order-1 order-xl-2 assistant-col">
+  <%= render "chats/panel" %>
+</div>
+</div>

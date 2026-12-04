@@ -1,101 +1,76 @@
-# Task4 Ruby — User Management System
+# User Admin
 
-A Rails 8 user-management application with an admin table, bulk user actions, a chat
-area, and a **real AI assistant that answers natural-language questions about the data**
-using tool calling against the live database.
+Task #4 (Ruby): user registration, login and a user management table with block, unblock and delete.
 
-**Live:** https://task4-ruby-production.up.railway.app
+Rails 8.1, PostgreSQL, Hotwire (Turbo + Stimulus), Bootstrap 5 and Bootstrap Icons. Authentication comes from the Rails authentication generator (`has_secure_password` and DB-backed sessions).
 
-## Stack
+## How it works
 
-- Ruby 3.3, Rails 8.1
-- SQLite (all environments, including production)
-- Bootstrap 5 + Bootstrap Icons, Stimulus (Hotwire / Turbo)
-- bcrypt (`has_secure_password`)
+- **Unique e-mail.** The database enforces it with the unique index `index_users_on_lower_email_address` on `lower(email_address)`. The app has no uniqueness validation. Registration catches `ActiveRecord::RecordNotUnique` and shows "E-mail is already registered".
+- **Check before every request.** Every request except login and registration loads the session and its user from the database. If the user was deleted (the foreign key cascade removes their sessions) or blocked, they go to the login page with a message.
+- **Table.** Sorted by last seen, newest first. The leftmost column has checkboxes, and the header checkbox selects or deselects all rows. The toolbar has Block (with text), Unblock (icon) and Delete (icon). It is always visible, and its buttons are disabled when nothing is selected. Rows have no buttons.
+- **Deleting is real.** It runs `DELETE FROM users`, so a deleted user can register again with the same e-mail.
+- Any non-empty password works, even one character.
+- **Blocked while watching.** Nothing polls the server, so a user who gets blocked from another browser can keep looking at the list. Their next request (Block, Unblock, Delete, a chat question, a reload) is checked on the server, is not executed, and sends them to the login page with "Your account is blocked."
 
-## Features
+## AI assistant (parts 2 and 3)
 
-- **Registration / login** with any non-empty password; blocked users cannot log in.
-- **Admin table** of all users, sorted by `last_seen`, with checkboxes and a header
-  "select all" checkbox. A toolbar (always visible, buttons enable on selection) offers
-  Block (text button), Unblock (icon) and Delete (icon). No per-row buttons.
-- **Hard delete** — deleted users can register again. Every user (including the current
-  one) can be blocked/unblocked/deleted; every user is an admin.
-- **Access rule**: on every request except register/login the app verifies the user
-  still exists and is not blocked, otherwise it redirects to login (mass-blocking
-  yourself logs you out automatically).
-- **Chat area** with Turbo messages.
-- **AI Assistant (Part 2)** — ask anything about the users in natural language.
-- **AI Tool (Part 3)** — the assistant controls the app: filter users by status etc.
+The chat panel next to the table answers questions about the users and can control the table.
 
-## AI integration (Part 2 & 3)
+- The model never sees the user table. It gets five tools and the database does all counting: `count_users`, `list_users` (sorted, paginated, with an exact total), `group_users` (by status, job position, e-mail domain, last-seen month or year), `select_users_in_table` (ticks checkboxes) and `filter_table` (shows only matching rows).
+- Filters are structured (`UserFilter`): status, PostgreSQL regexes on name, e-mail and job position (and their negations), ids, a last-seen range. The model never writes SQL; every value is a bound parameter. A bad regex or an unknown field comes back to the model as an error.
+- The assistant can't block or delete anyone. It only selects; a person presses the button.
+- The history is stored in `chats.messages`, so follow-up questions ("how many of them are blocked?") work.
+- Provider: any OpenAI-compatible Chat Completions API. The default is the free Google Gemini tier. Models are tried in order and the next one is used when one is overloaded (503) or out of quota (429).
 
-The AI is a **real LLM integration** (see `app/services/ai_service.rb`):
+Environment variables (see `.env.example`):
 
-1. The user's free-form question is sent to an OpenAI-compatible chat-completions API.
-2. The model responds with **tool calls** (`count_users`, `list_users`, `find_user`).
-3. The app executes them as **real ActiveRecord queries** and returns the results.
-4. The model writes the final natural-language insight — numbers never come from the
-   model's imagination, they always come from the database.
+| Variable | Default |
+|---|---|
+| `AI_API_KEY` | required, free key from https://aistudio.google.com/apikey |
+| `AI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| `AI_MODELS` | `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash` |
+| `AI_REASONING_EFFORT` | `medium` |
 
-`app/controllers/ai_controller.rb#tools` additionally exposes explicit tool endpoints
-(`filter_users`, `bulk_action`) used by the AI Tool panel in the UI.
-
-### Configuration (environment variables)
-
-| Variable | Required | Default | Notes |
-|---|---|---|---|
-| `AI_API_KEY` | yes (for AI) | — | Secret key of any OpenAI-compatible provider |
-| `AI_BASE_URL` | no | `https://api.openai.com/v1` | Any OpenAI-compatible base URL |
-| `AI_MODEL` | no | `gpt-4o-mini` | Model id; comma-separated fallback list supported |
-
-Provider examples:
-
-```bash
-# OpenAI
-AI_API_KEY=sk-...            AI_MODEL=gpt-4o-mini
-
-# Groq (free tier: https://console.groq.com/keys)
-AI_API_KEY=gsk_...           AI_BASE_URL=https://api.groq.com/openai/v1       AI_MODEL=llama-3.3-70b-versatile
-
-# Google Gemini (free tier: https://aistudio.google.com/apikey)
-AI_API_KEY=AIza...           AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai  AI_MODEL=gemini-3.5-flash,gemini-3.6-flash
-```
-
-**Fallback:** if `AI_API_KEY` is not configured or the provider is unreachable, the
-controller answers from a small set of deterministic intents so the feature never
-breaks (those answers are template-shaped, real-AI answers are free-form).
-
-## Local setup
+## Run locally
 
 ```bash
 bundle install
-bin/rails db:prepare     # creates the DB, loads schema, seeds from db/users.json
+cp .env.example .env    # put your AI_API_KEY there
+bin/rails db:prepare   # creates the DB, loads the schema and seeds users from db/seeds/users.json
 bin/rails server
 ```
 
-All seeded users share the password `password123`. User data is loaded **only** from
-the organizer-provided `db/users.json` (200 users, 96 active / 104 blocked).
+All seeded users have the password `password`. To use another one, run `SEED_PASSWORD=... bin/rails db:seed`.
 
-## Database
+`bin/rails db:seed` replaces **all** users with the ones from `db/seeds/users.json`.
 
-- Unique index on `email` at the database level: `index_users_on_email_unique`
-  (verified again in `db/seeds.rb` on every seed run).
-- Indexes on `status` and `last_seen` (sorting/filtering).
-- Local development database lives in `storage/development.sqlite3`.
-
-To print the index SQL straight from the database:
+## Tests
 
 ```bash
-bin/rails runner "puts ActiveRecord::Base.connection.select_values(%q{SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='users'})"
+bin/rails test
+bin/rubocop
 ```
 
-(On Windows PowerShell prefix commands with `ruby`: `ruby bin\rails runner "..."`.)
+## Deploy (Render)
 
-## Deployment (Railway)
+`render.yaml` is a Render Blueprint: a Docker web service and a free PostgreSQL database. On the first boot `bin/docker-entrypoint` runs `db:prepare`, which creates the schema and seeds the users. Set `AI_API_KEY` in the service's environment.
 
-- Start command: `bin/rails db:prepare && bin/rails server` (see `railway.json`).
-- SQLite in production: 4 databases (`db/production*.sqlite3`), created on boot.
-- There is **no volume**, so every redeploy resets the database to the seeded 200 users.
-- Set `AI_API_KEY` (and optionally `AI_BASE_URL` / `AI_MODEL`) in the service
-  Variables before the final demo.
+## Demo video
+
+`script/demo_video/record.js` (Playwright) records the whole scenario with a visible cursor: registration, login, AI questions, AI selection and filter, block and unblock, a second browser blocking the user, select all and block, and the unique index.
+
+```bash
+cd script/demo_video && npm install
+BASE_URL=https://your-app.onrender.com DATABASE_URL="postgres://..." node record.js
+```
+
+The run blocks every user, so reseed afterwards: `bin/rails db:seed`.
+
+## Show the unique index
+
+```sql
+\d users
+-- or
+SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'users';
+```
