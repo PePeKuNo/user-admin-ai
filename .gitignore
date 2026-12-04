@@ -33,6 +33,3 @@
 *Zone.Identifier
 /users.json
 
-# Demo video recorder (local tool, not part of the app)
-/script/demo_video/node_modules/
-/script/demo_video/*.mp4

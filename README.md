@@ -56,17 +56,6 @@ bin/rubocop
 
 `render.yaml` is a Render Blueprint: a Docker web service and a free PostgreSQL database. On the first boot `bin/docker-entrypoint` runs `db:prepare`, which creates the schema and seeds the users. Set `AI_API_KEY` in the service's environment.
 
-## Demo video
-
-`script/demo_video/record.js` (Playwright) records the whole scenario with a visible cursor: registration, login, AI questions, AI selection and filter, block and unblock, a second browser blocking the user, select all and block, and the unique index.
-
-```bash
-cd script/demo_video && npm install
-BASE_URL=https://your-app.onrender.com DATABASE_URL="postgres://..." node record.js
-```
-
-The run blocks every user, so reseed afterwards: `bin/rails db:seed`.
-
 ## Show the unique index
 
 ```sql
