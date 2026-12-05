@@ -54,7 +54,7 @@ bin/rubocop
 
 ## Deploy (Render)
 
-`render.yaml` is a Render Blueprint: a Docker web service and a free PostgreSQL database. On the first boot `bin/docker-entrypoint` runs `db:prepare`, which creates the schema and seeds the users. Set `AI_API_KEY` in the service's environment.
+`render.yaml` is a Render Blueprint for a free Docker web service. It asks for `DATABASE_URL` (any PostgreSQL, e.g. a free [Neon](https://neon.tech) database; use the direct, non-pooled connection string) and `AI_API_KEY`. On the first boot `bin/docker-entrypoint` runs `db:prepare`, which creates the schema and seeds the users.
 
 ## Show the unique index
 
