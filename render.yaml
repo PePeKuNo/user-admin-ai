@@ -5,10 +5,9 @@ services:
     plan: free
     healthCheckPath: /up
     envVars:
+      # PostgreSQL connection string (e.g. a free Neon database)
       - key: DATABASE_URL
-        fromDatabase:
-          name: user-admin-db
-          property: connectionString
+        sync: false
       - key: SECRET_KEY_BASE
         generateValue: true
       - key: PORT
@@ -18,8 +17,3 @@ services:
       - key: WEB_CONCURRENCY
         value: "0"
 
-databases:
-  - name: user-admin-db
-    plan: free
-    databaseName: user_admin
-    user: user_admin
